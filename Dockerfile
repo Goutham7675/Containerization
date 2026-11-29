@@ -1,18 +1,27 @@
-FROM ubuntu
+# Stage 1: Build
+FROM node:22-slim AS build
 
-RUN apt-get update
-RUN apt-get install curl -y
-RUN curl -sL https://deb.nodesource.com/setup_21.x | bash -
+WORKDIR /app
 
-RUN apt-get upgrade -y
+COPY package*.json ./
 
-RUN apt-get install nodejs -y
+RUN npm ci
 
+COPY index.js .
 
-COPY package.json package.json
-COPY package-lock.json package-lock.json
-COPY index.js index.js
+# Stage 2: Production
+FROM node:22-slim AS runner
 
-RUN npm install
+WORKDIR /app
 
-ENTRYPOINT ["node", "index.js"]
+ENV NODE_ENV=production
+
+COPY package*.json ./
+
+RUN npm ci --omit=dev
+
+COPY --from=build /app/index.js .
+
+EXPOSE 3000
+
+CMD ["node", "index.js"]
